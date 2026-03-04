@@ -1,0 +1,841 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>极简计时器</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Helvetica Neue", sans-serif;
+            background: #000000;
+            height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            overflow: hidden;
+            color: #ffffff;
+            -webkit-font-smoothing: antialiased;
+            -moz-osx-font-smoothing: grayscale;
+        }
+
+        .container {
+            width: 100%;
+            height: 100%;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            position: relative;
+            padding: 20px;
+        }
+
+        .time-display {
+            font-size: 35vw;
+            font-weight: 800;
+            letter-spacing: -0.02em;
+            user-select: none;
+            cursor: pointer;
+            line-height: 1;
+            font-variant-numeric: tabular-nums;
+            -webkit-font-feature-settings: 'tnum';
+            font-feature-settings: 'tnum';
+            position: relative;
+            z-index: 10;
+            transition: all 0.3s ease;
+            color: #ffffff;
+            text-shadow: 0 0 30px rgba(255, 255, 255, 0.3);
+        }
+
+        .time-display:active {
+            transform: scale(0.98);
+        }
+
+        .time-display.paused {
+            color: #808080;
+            text-shadow: 0 0 10px rgba(128, 128, 128, 0.1);
+        }
+
+        /* 设置面板显示时隐藏时间文字 */
+        .setting-time .time-display {
+            opacity: 0 !important;
+            pointer-events: none;
+        }
+
+        /* 倒计时结束时隐藏时间文字 */
+        .finished .time-display {
+            opacity: 0 !important;
+            pointer-events: none;
+        }
+
+        .mode-indicator {
+            position: absolute;
+            top: 50px;
+            left: 50%;
+            transform: translateX(-50%);
+            font-size: 14px;
+            color: rgba(255, 255, 255, 0.6);
+            font-weight: 500;
+            letter-spacing: 0.5px;
+            z-index: 10;
+            background: rgba(30, 30, 30, 0.5);
+            padding: 8px 16px;
+            border-radius: 20px;
+            backdrop-filter: blur(10px);
+            transition: opacity 0.3s ease;
+        }
+
+        .controls {
+            position: absolute;
+            bottom: 50px;
+            display: flex;
+            gap: 20px;
+            opacity: 0.8;
+            transition: opacity 0.3s ease;
+            z-index: 10;
+            background: rgba(20, 20, 20, 0.6);
+            backdrop-filter: blur(20px);
+            border-radius: 30px;
+            padding: 8px;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+
+        .controls:hover {
+            opacity: 1;
+        }
+
+        button {
+            padding: 14px 28px;
+            font-size: 16px;
+            font-weight: 500;
+            border: none;
+            border-radius: 20px;
+            background: rgba(255, 255, 255, 0.1);
+            color: #ffffff;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            outline: none;
+            min-width: 90px;
+            letter-spacing: 0.3px;
+        }
+
+        button:hover {
+            background: rgba(255, 255, 255, 0.15);
+        }
+
+        button:active {
+            transform: scale(0.95);
+            background: rgba(255, 255, 255, 0.05);
+        }
+
+        .start-btn {
+            background: rgba(40, 167, 69, 0.2);
+        }
+
+        .pause-btn {
+            background: rgba(255, 193, 7, 0.2);
+        }
+
+        .resume-btn {
+            background: rgba(40, 167, 69, 0.2);
+        }
+
+        .reset-btn {
+            background: rgba(220, 53, 69, 0.2);
+        }
+
+        .mode-toggle {
+            position: absolute;
+            top: 50px;
+            right: 50px;
+            padding: 10px 20px;
+            font-size: 14px;
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 20px;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            z-index: 10;
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.15);
+            font-weight: 500;
+            letter-spacing: 0.3px;
+            color: #ffffff;
+        }
+
+        .mode-toggle:hover {
+            background: rgba(255, 255, 255, 0.15);
+        }
+
+        .countdown-setter {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+            opacity: 0;
+            transition: opacity 0.3s ease;
+            z-index: 10;
+            background: rgba(20, 20, 20, 0.9);
+            backdrop-filter: blur(20px);
+            border-radius: 20px;
+            padding: 30px 40px;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            align-items: center;
+        }
+
+        .countdown-setter.show {
+            opacity: 1;
+        }
+
+        .countdown-inputs {
+            display: flex;
+            gap: 15px;
+        }
+
+        .time-input {
+            width: 90px;
+            height: 50px;
+            background: rgba(255, 255, 255, 0.1);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            border-radius: 12px;
+            text-align: center;
+            font-size: 18px;
+            color: #ffffff;
+            transition: all 0.2s ease;
+            backdrop-filter: blur(10px);
+            font-family: inherit;
+            font-weight: 500;
+        }
+
+        .time-input:focus {
+            outline: none;
+            border-color: rgba(255, 255, 255, 0.3);
+            background: rgba(255, 255, 255, 0.15);
+        }
+
+        .time-input::placeholder {
+            color: rgba(255, 255, 255, 0.4);
+        }
+
+        .set-btn {
+            background: rgba(0, 122, 255, 0.3);
+            padding: 14px 32px;
+            min-width: 120px;
+            font-size: 17px;
+            font-weight: 600;
+        }
+
+        .set-btn:hover {
+            background: rgba(0, 122, 255, 0.4);
+        }
+
+        .settings-hint {
+            font-size: 14px;
+            color: rgba(255, 255, 255, 0.6);
+            margin-top: 10px;
+        }
+
+        /* 字体大小调节控件 */
+        .font-size-control {
+            position: absolute;
+            top: 120px;
+            left: 50%;
+            transform: translateX(-50%);
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            background: rgba(30, 30, 30, 0.7);
+            padding: 10px 20px;
+            border-radius: 20px;
+            backdrop-filter: blur(10px);
+            z-index: 10;
+            color: rgba(255, 255, 255, 0.8);
+            font-size: 14px;
+            transition: opacity 0.3s ease;
+        }
+
+        .font-size-control label {
+            font-weight: 500;
+            white-space: nowrap;
+        }
+
+        .font-size-control input[type="range"] {
+            width: 140px;
+            height: 4px;
+            background: rgba(255, 255, 255, 0.2);
+            border-radius: 2px;
+            outline: none;
+            -webkit-appearance: none;
+            cursor: pointer;
+        }
+
+        .font-size-control input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            width: 18px;
+            height: 18px;
+            background: #007AFF;
+            border-radius: 50%;
+            cursor: pointer;
+            transition: all 0.2s ease;
+        }
+
+        .font-size-control input[type="range"]::-webkit-slider-thumb:hover {
+            transform: scale(1.2);
+            box-shadow: 0 0 10px rgba(0, 122, 255, 0.5);
+        }
+
+        .font-size-value {
+            font-weight: 600;
+            color: #007AFF;
+            min-width: 30px;
+            text-align: center;
+        }
+
+        /* 横屏优化 */
+        @media screen and (orientation: landscape) and (max-height: 600px) {
+            .time-display {
+                font-size: 45vw;
+                font-weight: 900;
+            }
+            
+            /* 横屏时隐藏控制按钮 */
+            .controls {
+                display: none !important;
+            }
+            
+            /* 横屏时隐藏字体调节控件 */
+            .font-size-control {
+                opacity: 0 !important;
+                pointer-events: none;
+            }
+            
+            .mode-indicator {
+                top: 30px;
+                font-size: 13px;
+                opacity: 0.3;
+                transition: opacity 0.3s ease;
+            }
+            
+            .mode-indicator:hover {
+                opacity: 0.8;
+            }
+            
+            .mode-toggle {
+                top: 30px;
+                right: 30px;
+                padding: 8px 16px;
+                font-size: 13px;
+                opacity: 0.3;
+                transition: opacity 0.3s ease;
+            }
+            
+            .mode-toggle:hover {
+                opacity: 0.8;
+            }
+            
+            .countdown-setter {
+                padding: 20px 30px;
+            }
+            
+            .time-input {
+                width: 70px;
+                height: 40px;
+                font-size: 16px;
+            }
+
+            .set-btn {
+                padding: 12px 24px;
+                font-size: 16px;
+            }
+        }
+
+        /* 竖屏模式 */
+        @media screen and (orientation: portrait) {
+            .time-display {
+                font-size: 28vw;
+            }
+            
+            .controls {
+                bottom: 40px;
+                gap: 15px;
+            }
+        }
+
+        /* 平板等大屏幕 */
+        @media screen and (min-width: 768px) {
+            .time-display {
+                font-size: 25vw;
+            }
+        }
+
+        @media screen and (min-width: 768px) and (orientation: landscape) {
+            .time-display {
+                font-size: 35vw;
+            }
+        }
+
+        /* 设置完成后的简洁模式 */
+        .minimal-mode .countdown-setter {
+            opacity: 0 !important;
+            pointer-events: none;
+        }
+
+        .minimal-mode .mode-indicator {
+            opacity: 0.3;
+        }
+
+        .minimal-mode .mode-toggle {
+            opacity: 0.3;
+        }
+
+        .minimal-mode .controls {
+            opacity: 0.4;
+        }
+
+        /* 全屏模式样式 */
+        .fullscreen-mode .mode-indicator,
+        .fullscreen-mode .controls,
+        .fullscreen-mode .mode-toggle,
+        .fullscreen-mode .font-size-control {
+            opacity: 0 !important;
+            pointer-events: none;
+        }
+
+        .fullscreen-mode .time-display {
+            cursor: default;
+        }
+    </style>
+</head>
+<body>
+    <div class="container" id="container">
+        <!-- 字体大小调节控件 -->
+        <div class="font-size-control" id="fontSizeControl">
+            <label>字体大小</label>
+            <input type="range" id="fontSizeSlider" min="20" max="50" value="35" step="1">
+            <span class="font-size-value" id="fontSizeValue">35</span>
+        </div>
+
+        <!-- 倒计时设置面板（居中显示） -->
+        <div class="countdown-setter" id="countdownSetter">
+            <div class="countdown-inputs">
+                <input type="number" class="time-input" id="minuteInput" placeholder="分钟" min="0" max="999">
+                <input type="number" class="time-input" id="secondInput" placeholder="秒钟" min="0" max="59">
+            </div>
+            <button class="set-btn" onclick="setCountdown()">开始倒计时</button>
+            <div class="settings-hint">或按空格键快速开始</div>
+        </div>
+        
+        <!-- 模式切换按钮 -->
+        <button class="mode-toggle" id="modeToggle" onclick="toggleMode()">
+            <span id="modeText">正向计时</span>
+        </button>
+        
+        <!-- 状态指示器 -->
+        <div class="mode-indicator" id="modeIndicator">轻点时间开始</div>
+        
+        <!-- 时间显示 -->
+        <div class="time-display" id="timeDisplay" onclick="handleTimeClick()">
+            00:00
+        </div>
+        
+        <!-- 控制按钮 -->
+        <div class="controls" id="controls">
+            <button class="start-btn" id="startBtn" onclick="startTimer()">开始</button>
+            <button class="pause-btn" id="pauseBtn" onclick="pauseTimer()" style="display: none;">暂停</button>
+            <button class="resume-btn" id="resumeBtn" onclick="resumeTimer()" style="display: none;">继续</button>
+            <button class="reset-btn" onclick="resetTimer()">重置</button>
+        </div>
+    </div>
+
+    <script>
+        let startTime = 0;
+        let elapsedTime = 0;
+        let timerInterval = null;
+        let isRunning = false;
+        let isCountdown = false;
+        let countdownTime = 0;
+        let isFullscreen = false;
+        let isSettingsVisible = false;
+        let hasCountdownFinished = false; // 标记倒计时是否刚结束
+
+        const timeDisplay = document.getElementById('timeDisplay');
+        const startBtn = document.getElementById('startBtn');
+        const pauseBtn = document.getElementById('pauseBtn');
+        const resumeBtn = document.getElementById('resumeBtn');
+        const modeIndicator = document.getElementById('modeIndicator');
+        const modeText = document.getElementById('modeText');
+        const countdownSetter = document.getElementById('countdownSetter');
+        const minuteInput = document.getElementById('minuteInput');
+        const secondInput = document.getElementById('secondInput');
+        const controls = document.getElementById('controls');
+        const modeToggle = document.getElementById('modeToggle');
+        const container = document.getElementById('container');
+        const fontSizeSlider = document.getElementById('fontSizeSlider');
+        const fontSizeValue = document.getElementById('fontSizeValue');
+        const fontSizeControl = document.getElementById('fontSizeControl');
+
+        // 初始化字体大小
+        const savedFontSize = localStorage.getItem('timerFontSize') || '35';
+        fontSizeSlider.value = savedFontSize;
+        fontSizeValue.textContent = savedFontSize;
+        timeDisplay.style.fontSize = savedFontSize + 'vw';
+
+        // 监听字体大小调节
+        fontSizeSlider.addEventListener('input', (e) => {
+            const size = e.target.value;
+            fontSizeValue.textContent = size;
+            timeDisplay.style.fontSize = size + 'vw';
+            localStorage.setItem('timerFontSize', size);
+        });
+
+        // 初始化状态
+        if (isCountdown) {
+            countdownSetter.classList.add('show');
+            isSettingsVisible = true;
+        }
+
+        // 格式化时间显示（仅分:秒）
+        function formatTime(milliseconds) {
+            const totalSeconds = Math.floor(milliseconds / 1000);
+            const minutes = Math.floor(totalSeconds / 60);
+            const seconds = totalSeconds % 60;
+            
+            if (isCountdown && milliseconds <= 0) {
+                return "00:00";
+            }
+            
+            return `${pad(minutes)}:${pad(seconds)}`;
+        }
+
+        function pad(number) {
+            return number < 10 ? '0' + number : number;
+        }
+
+        // 更新显示
+        function updateDisplay() {
+            if (isCountdown) {
+                const remainingTime = countdownTime - (Date.now() - startTime);
+                if (remainingTime <= 0) {
+                    timeDisplay.textContent = "00:00";
+                    pauseTimer();
+                    // 倒计时结束，隐藏时间文字
+                    hasCountdownFinished = true;
+                    container.classList.add('finished');
+                    navigator.vibrate?.(200);
+                    return;
+                }
+                timeDisplay.textContent = formatTime(remainingTime);
+            } else {
+                elapsedTime = Date.now() - startTime;
+                timeDisplay.textContent = formatTime(elapsedTime);
+            }
+        }
+
+        // 开始计时
+        function startTimer() {
+            if (isCountdown && countdownTime === 0) {
+                // 显示设置面板
+                container.classList.add('setting-time');
+                countdownSetter.classList.add('show');
+                isSettingsVisible = true;
+                minuteInput.focus();
+                return;
+            }
+            
+            startTime = Date.now() - elapsedTime;
+            timerInterval = setInterval(updateDisplay, 10);
+            isRunning = true;
+            
+            // 显示暂停按钮，隐藏开始和继续按钮
+            startBtn.style.display = 'none';
+            resumeBtn.style.display = 'none';
+            pauseBtn.style.display = 'inline-block';
+            
+            timeDisplay.classList.remove('paused');
+            modeIndicator.textContent = isCountdown ? '倒计时中' : '计时中';
+            
+            // 开始计时时隐藏字体大小调节按钮
+            fontSizeControl.style.opacity = '0';
+            fontSizeControl.style.pointerEvents = 'none';
+            
+            // 倒计时运行时隐藏所有文字
+            if (isCountdown) {
+                container.classList.add('countdown-running');
+                container.classList.add('minimal-mode');
+                isSettingsVisible = false;
+            }
+            
+            // 开始计时时自动隐藏设置界面
+            if (isCountdown) {
+                countdownSetter.classList.remove('show');
+                container.classList.remove('setting-time');
+            }
+            
+            // 移除倒计时结束样式（如果有）
+            container.classList.remove('finished');
+            hasCountdownFinished = false;
+        }
+
+        // 继续计时
+        function resumeTimer() {
+            startTime = Date.now() - elapsedTime;
+            timerInterval = setInterval(updateDisplay, 10);
+            isRunning = true;
+            
+            // 显示暂停按钮，隐藏开始和继续按钮
+            startBtn.style.display = 'none';
+            resumeBtn.style.display = 'none';
+            pauseBtn.style.display = 'inline-block';
+            
+            timeDisplay.classList.remove('paused');
+            modeIndicator.textContent = isCountdown ? '倒计时中' : '计时中';
+            
+            // 继续计时时隐藏字体大小调节按钮
+            fontSizeControl.style.opacity = '0';
+            fontSizeControl.style.pointerEvents = 'none';
+            
+            // 移除倒计时结束样式（如果有）
+            container.classList.remove('finished');
+            hasCountdownFinished = false;
+        }
+
+        // 暂停计时
+        function pauseTimer() {
+            clearInterval(timerInterval);
+            isRunning = false;
+            
+            // 隐藏暂停按钮
+            pauseBtn.style.display = 'none';
+            
+            // 显示继续按钮（倒计时和正向计时都显示）
+            startBtn.style.display = 'none';
+            resumeBtn.style.display = 'inline-block';
+            
+            timeDisplay.classList.add('paused');
+            modeIndicator.textContent = '已暂停';
+            
+            // 暂停时显示字体大小调节按钮
+            fontSizeControl.style.opacity = '1';
+            fontSizeControl.style.pointerEvents = 'auto';
+            
+            // 暂停时恢复显示文字
+            container.classList.remove('countdown-running');
+        }
+
+        // 重置计时器 - 核心修改：倒计时模式下重置后隐藏时间文字
+        function resetTimer() {
+            clearInterval(timerInterval);
+            isRunning = false;
+            elapsedTime = 0;
+            countdownTime = 0;
+            
+            timeDisplay.textContent = "00:00";
+            timeDisplay.classList.remove('paused');
+            
+            // 核心修改：倒计时模式下重置后隐藏时间文字，避免挡住设置面板
+            if (isCountdown) {
+                container.classList.add('finished');
+                // 倒计时模式下重置后显示开始按钮，隐藏暂停和继续按钮
+                startBtn.style.display = 'inline-block';
+                resumeBtn.style.display = 'none';
+                pauseBtn.style.display = 'none';
+            } else {
+                // 正向计时模式下正常显示
+                container.classList.remove('finished');
+                // 重置后显示开始按钮，隐藏暂停和继续按钮
+                startBtn.style.display = 'inline-block';
+                resumeBtn.style.display = 'none';
+                pauseBtn.style.display = 'none';
+            }
+            
+            minuteInput.value = '';
+            secondInput.value = '';
+            
+            // 移除倒计时运行样式
+            container.classList.remove('countdown-running');
+            
+            // 重置时显示字体大小调节按钮
+            fontSizeControl.style.opacity = '1';
+            fontSizeControl.style.pointerEvents = 'auto';
+            
+            // 重置时显示设置界面
+            container.classList.remove('minimal-mode');
+            container.classList.remove('setting-time');
+            if (isCountdown) {
+                countdownSetter.classList.add('show');
+                isSettingsVisible = true;
+            }
+            
+            modeIndicator.textContent = '轻点时间开始';
+            hasCountdownFinished = false;
+        }
+
+        // 设置倒计时
+        function setCountdown() {
+            const minutes = parseInt(minuteInput.value) || 0;
+            const seconds = parseInt(secondInput.value) || 0;
+            countdownTime = (minutes * 60 + seconds) * 1000;
+            
+            if (countdownTime === 0) {
+                alert('请设置有效的时间');
+                return;
+            }
+            
+            // 设置成功后隐藏设置面板
+            container.classList.remove('setting-time');
+            countdownSetter.classList.remove('show');
+            container.classList.add('minimal-mode');
+            isSettingsVisible = false;
+            modeIndicator.textContent = '时间已设置，点击开始';
+            
+            // 如果之前倒计时完成，重置状态
+            container.classList.remove('finished');
+            hasCountdownFinished = false;
+        }
+
+        // 切换计时器状态
+        function toggleTimer() {
+            if (isRunning) {
+                pauseTimer();
+            } else {
+                if (elapsedTime > 0 && !hasCountdownFinished) {
+                    // 有已记录时间且不是刚完成的倒计时状态，说明是继续
+                    resumeTimer();
+                } else {
+                    // 否则是开始
+                    startTimer();
+                }
+            }
+        }
+
+        // 切换模式
+        function toggleMode() {
+            isCountdown = !isCountdown;
+            resetTimer();
+            
+            if (isCountdown) {
+                modeText.textContent = '倒计时';
+                container.classList.add('setting-time');
+                countdownSetter.classList.add('show');
+                isSettingsVisible = true;
+                modeIndicator.textContent = '设置倒计时时间';
+            } else {
+                modeText.textContent = '正向计时';
+                countdownSetter.classList.remove('show');
+                container.classList.remove('setting-time');
+                isSettingsVisible = false;
+                modeIndicator.textContent = '轻点时间开始';
+            }
+        }
+
+        // 全屏切换
+        function toggleFullscreen() {
+            if (!document.fullscreenElement) {
+                document.documentElement.requestFullscreen();
+            } else {
+                document.exitFullscreen();
+            }
+        }
+
+        // 处理时间显示点击
+        function handleTimeClick() {
+            if (document.fullscreenElement) {
+                // 全屏模式下，点击退出全屏
+                document.exitFullscreen();
+            } else {
+                // 非全屏模式下，控制计时器
+                toggleTimer();
+            }
+        }
+
+        // 监听全屏状态变化
+        document.addEventListener('fullscreenchange', () => {
+            if (document.fullscreenElement) {
+                container.classList.add('fullscreen-mode');
+                isFullscreen = true;
+            } else {
+                container.classList.remove('fullscreen-mode');
+                isFullscreen = false;
+            }
+        });
+
+        // 键盘快捷键
+        document.addEventListener('keydown', (e) => {
+            if (e.target.tagName === 'INPUT') return;
+            
+            switch(e.key) {
+                case ' ':
+                    e.preventDefault();
+                    toggleTimer();
+                    break;
+                case 'r':
+                case 'R':
+                    resetTimer();
+                    break;
+                case 'm':
+                case 'M':
+                    toggleMode();
+                    break;
+                case 'f':
+                case 'F':
+                    toggleFullscreen();
+                    break;
+                case 's':
+                case 'S':
+                    // 显示/隐藏设置
+                    if (isCountdown && !isRunning) {
+                        if (isSettingsVisible) {
+                            container.classList.remove('setting-time');
+                            countdownSetter.classList.remove('show');
+                            container.classList.add('minimal-mode');
+                            isSettingsVisible = false;
+                        } else {
+                            container.classList.add('setting-time');
+                            countdownSetter.classList.add('show');
+                            container.classList.remove('minimal-mode');
+                            isSettingsVisible = true;
+                            setTimeout(() => minuteInput.focus(), 100);
+                        }
+                    }
+                    break;
+            }
+        });
+
+        // 输入框自动跳转
+        minuteInput.addEventListener('input', () => {
+            if (minuteInput.value.length >= 3) secondInput.focus();
+        });
+
+        // 输入框回车确认
+        secondInput.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter') {
+                setCountdown();
+            }
+        });
+
+        // 防止页面滚动
+        document.addEventListener('touchmove', (e) => e.preventDefault(), { passive: false });
+
+        // 初始化
+        timeDisplay.textContent = "00:00";
+        
+        // 显示快捷键提示
+        setTimeout(() => {
+            console.log('快捷键：空格-开始/暂停/继续，R-重置，M-切换模式，F-全屏，S-显示/隐藏设置');
+        }, 1000);
+
+        // 检测初始屏幕方向
+        if (window.orientation === 90 || window.orientation === -90) {
+            container.classList.add('minimal-mode');
+        }
+    </script>
+</body>
+</html>
